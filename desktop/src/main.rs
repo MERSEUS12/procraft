@@ -709,6 +709,13 @@ impl ApplicationHandler for App {
         // the app opens on the gallery
         screen.window.request_redraw();
         self.screen = Some(screen);
+        // The focused tool lab skips the gallery and opens a fresh canvas on the real engine.
+        // Its regular canvas, brush, colour picker and eraser remain the desktop app's own.
+        if std::env::args_os().skip(1).any(|arg| arg == "--tool-lab") {
+            let dir = self.gallery.store.new_folder(None);
+            self.open_artwork(CanvasSession::new(1200, 800), dir);
+            self.ui.started_new();
+        }
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
