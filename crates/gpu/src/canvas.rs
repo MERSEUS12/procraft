@@ -481,6 +481,8 @@ pub struct StrokeStyle {
     /// Wet paint mixes with the layer as it was before the stroke (a glaze), not with the stroke
     /// as it goes (a blending mode).
     pub wet_from_before: bool,
+    /// 0 keeps the existing Standard wet-mix path; 1 mixes wet paint in OKLab (experimental).
+    pub color_mixing_mode: u32,
     /// A smudge picks up from the image as last shown (every layer), not from its layer alone.
     pub from_image: bool,
     /// Wet mix: how many stamps' worth of paint the brush holds; none never runs out.
@@ -636,6 +638,7 @@ impl StrokeStyle {
             grain_contrast: 0.0,
             wet_pull: None,
             wet_from_before: false,
+            color_mixing_mode: 0,
             from_image: false,
             load: 0.0,
             dilution: 0.0,
@@ -704,6 +707,7 @@ impl StrokeStyle {
             // wet mix once any of its settings is set
             wet_pull: wet.then(|| brush.setting("wet_pull").clamp(0.0, 1.0)),
             wet_from_before: wet && !brush.mixes_with_stroke(),
+            color_mixing_mode: brush.setting("color_mixing_mode").round().clamp(0.0, 1.0) as u32,
             from_image: false,
             load: if wet { brush.setting("wet_charge").clamp(0.0, 1.0) } else { 0.0 },
             dilution: if wet { brush.setting("wet_dilution").clamp(0.0, 1.0) } else { 0.0 },
@@ -2767,7 +2771,7 @@ fn smudge_uniform(s: &StampInstance, style: &StrokeStyle, bbox: IRect, (width, h
         run: [0; 4],
         grain_mirrored: u32::from(moving && s.look[1] < 0.0),
         dither: 0,
-        room: [0; 2],
+        room: [style.color_mixing_mode, 0],
         // (the canvas's, as it is laid)
         paper: [0.0, 1.0, 0.0, 0.0],
     }
