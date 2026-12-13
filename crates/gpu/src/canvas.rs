@@ -679,7 +679,8 @@ impl StrokeStyle {
         opacity: f32,
         preserve_alpha: bool,
     ) -> StrokeStyle {
-        let wet = brush.mixes_wet();
+        let color_mixing_mode = brush.setting("color_mixing_mode").round().clamp(0.0, 1.0) as u32;
+        let wet = brush.mixes_wet() || color_mixing_mode == 1;
         StrokeStyle {
             tool,
             color,
@@ -706,8 +707,9 @@ impl StrokeStyle {
             grain_contrast: brush.setting("grain_contrast").clamp(-1.0, 1.0),
             // wet mix once any of its settings is set
             wet_pull: wet.then(|| brush.setting("wet_pull").clamp(0.0, 1.0)),
-            wet_from_before: wet && !brush.mixes_with_stroke(),
-            color_mixing_mode: brush.setting("color_mixing_mode").round().clamp(0.0, 1.0) as u32,
+            // Perceptual Color Mixing samples the stroke as it is laid, not a pre-stroke glaze.
+            wet_from_before: wet && color_mixing_mode == 0 && !brush.mixes_with_stroke(),
+            color_mixing_mode,
             from_image: false,
             load: if wet { brush.setting("wet_charge").clamp(0.0, 1.0) } else { 0.0 },
             dilution: if wet { brush.setting("wet_dilution").clamp(0.0, 1.0) } else { 0.0 },
