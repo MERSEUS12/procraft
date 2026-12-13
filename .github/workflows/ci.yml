@@ -3,6 +3,8 @@ name: CI
 # ProCraft is maintained and tested as a Windows desktop application.
 # Run for pull requests and by hand; do not spend CI time on other platforms.
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
