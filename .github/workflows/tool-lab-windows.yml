@@ -1,0 +1,54 @@
+name: Tool Lab — Windows Release
+
+on:
+  push:
+    branches:
+      - "tool-lab/**"
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "desktop/**"
+      - ".github/workflows/tool-lab-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tool-lab-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.99.0"
+
+jobs:
+  build:
+    name: Build ProCraft Tool Lab (Windows x64)
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Build desktop release
+        run: cargo build --release --locked -p procraft-desktop --bin procraft
+      - name: Verify executable
+        run: test -s target/release/procraft.exe
+      - name: Package executable
+        run: |
+          mkdir -p dist
+          cp target/release/procraft.exe dist/ProCraft-Tool-Lab.exe
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProCraft-Tool-Lab-Windows-x64
+          path: dist/ProCraft-Tool-Lab.exe
+          if-no-files-found: error
+          retention-days: 14
