@@ -350,6 +350,10 @@ const PAGES: &[Page] = &[
                     Control::Toggle("classic_combine", "Classic Normal Combine mode", Some(("dual_brush", 1))),
                 ],
             },
+            Section {
+                title: Some("Color Mixing"),
+                controls: &[Control::Choice("color_mixing_mode", &["Standard", "Perceptual (experimental)"])],
+            },
         ],
     },
     Page {
