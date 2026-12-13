@@ -1022,18 +1022,77 @@ const CARRIED: u32 = 16384u;
 const CARRIED_PLOT: u32 = 0u;
 const PASS_PLOTS: u32 = 1u;
 
-// premultiplied paint as it mixes: with luminance blending its colour squared, its alpha as it is
+// sRGB and OKLab conversions used only by the experimental perceptual mixing path.
+// Colours enter and leave the shader premultiplied; the perceptual coordinates are premultiplied too.
+fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
+    let low = c / 12.92;
+    let high = pow((c + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4));
+    return select(high, low, c <= vec3<f32>(0.04045));
+}
+
+fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
+    let safe = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
+    let low = safe * 12.92;
+    let high = 1.055 * pow(safe, vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055);
+    return select(high, low, safe <= vec3<f32>(0.0031308));
+}
+
+fn linear_to_oklab(c: vec3<f32>) -> vec3<f32> {
+    let l = dot(c, vec3<f32>(0.4122214708, 0.5363325363, 0.0514459929));
+    let m = dot(c, vec3<f32>(0.2119034982, 0.6806995451, 0.1073969566));
+    let s = dot(c, vec3<f32>(0.0883024619, 0.2817188376, 0.6299787005));
+    let l_root = pow(max(l, 0.0), 1.0 / 3.0);
+    let m_root = pow(max(m, 0.0), 1.0 / 3.0);
+    let s_root = pow(max(s, 0.0), 1.0 / 3.0);
+    return vec3<f32>(
+        0.2104542553 * l_root + 0.7936177850 * m_root - 0.0040720468 * s_root,
+        1.9779984951 * l_root - 2.4285922050 * m_root + 0.4505937099 * s_root,
+        0.0259040371 * l_root + 0.7827717662 * m_root - 0.8086757660 * s_root
+    );
+}
+
+fn oklab_to_linear(c: vec3<f32>) -> vec3<f32> {
+    let l_root = c.x + 0.3963377774 * c.y + 0.2158037573 * c.z;
+    let m_root = c.x - 0.1055613458 * c.y - 0.0638541728 * c.z;
+    let s_root = c.x - 0.0894841775 * c.y - 1.2914855480 * c.z;
+    let l = l_root * l_root * l_root;
+    let m = m_root * m_root * m_root;
+    let s = s_root * s_root * s_root;
+    return vec3<f32>(
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    );
+}
+
+// Premultiplied paint in the selected mixing space. Mode 1 is experimental OKLab;
+// mode 0 retains the pre-existing Standard/luminance behaviour exactly.
 fn to_mix(c: vec4<f32>) -> vec4<f32> {
-    if (st.luminance == 0u || c.a <= 0.0) {
+    if (c.a <= 0.0) {
+        return c;
+    }
+    if (st.room.x == 1u) {
+        let straight = clamp(c.rgb / c.a, vec3<f32>(0.0), vec3<f32>(1.0));
+        return vec4<f32>(linear_to_oklab(srgb_to_linear(straight)) * c.a, c.a);
+    }
+    if (st.luminance == 0u) {
         return c;
     }
     let plain = c.rgb / c.a;
     return vec4<f32>(plain * plain * c.a, c.a);
 }
 
-// paint that has mixed, back as the layer keeps it
+// Paint that has mixed, back as the layer keeps it.
 fn from_mix(c: vec4<f32>) -> vec4<f32> {
-    if (st.luminance == 0u || c.a <= 0.0) {
+    if (c.a <= 0.0) {
+        return c;
+    }
+    if (st.room.x == 1u) {
+        let lab = c.rgb / c.a;
+        let linear = oklab_to_linear(lab);
+        return vec4<f32>(linear_to_srgb(linear) * c.a, c.a);
+    }
+    if (st.luminance == 0u) {
         return c;
     }
     return vec4<f32>(sqrt(max(c.rgb, vec3<f32>(0.0)) / c.a) * c.a, c.a);
@@ -1041,7 +1100,7 @@ fn from_mix(c: vec4<f32>) -> vec4<f32> {
 
 // what paint laid apart shows over the layer `was`: `t` of the way to `laid`
 fn over_layer(was: vec4<f32>, laid: vec4<f32>, t: f32) -> vec4<f32> {
-    if (st.luminance == 2u) {
+    if (st.luminance == 2u || st.room.x == 1u) {
         return from_mix(mix(to_mix(was), to_mix(laid), t));
     }
     return was + (laid - was) * t;
