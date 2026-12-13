@@ -325,6 +325,10 @@ impl Brush {
             "grain_blend" | "dual_blend" => {
                 self.extra.insert(key.to_owned(), value.round().clamp(0.0, GRAIN_LINEAR_HEIGHT as f32));
             }
+            // Color mixing: 0 keeps the existing Standard path; 1 selects the experimental perceptual path.
+            "color_mixing_mode" => {
+                self.extra.insert(key.to_owned(), value.round().clamp(0.0, 1.0));
+            }
             "flow" => self.flow = unit.powf(FLOW_POWER),
             // a file's jitter goes on past the slider's end (see `stroke::MOST_JITTER`)
             "jitter_lateral" | "jitter_linear" => {
