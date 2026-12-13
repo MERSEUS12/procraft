@@ -21301,6 +21301,7 @@ mod tests {
             ("light glaze", StrokeStyle { rendering: Rendering::Strongest, wet_edges: 0.3, ..wet }),
             ("uniform glaze", StrokeStyle { rendering: Rendering::Capped, ..wet }),
             ("wet, luminance", StrokeStyle { luminance: true, ..wet }),
+            ("wet, perceptual (experimental)", StrokeStyle { color_mixing_mode: 1, ..wet }),
             ("smudge", smudge),
             ("smudge, pulled", StrokeStyle { pull: 0.5, ..smudge }),
             ("smudge, blurred", StrokeStyle { blur: 0.7, ..smudge }),
@@ -21462,6 +21463,7 @@ mod tests {
             ("light glaze", StrokeStyle { rendering: Rendering::Strongest, wet_edges: 0.3, ..wet }),
             ("uniform glaze", StrokeStyle { rendering: Rendering::Capped, ..wet }),
             ("wet, luminance", StrokeStyle { luminance: true, ..wet }),
+            ("wet, perceptual (experimental)", StrokeStyle { color_mixing_mode: 1, ..wet }),
             ("laid in place", StrokeStyle { wet_pull: None, laid_in_place: true, ..wet }),
             ("laid in place, burnt", StrokeStyle { wet_pull: None, laid_in_place: true, burnt_edges: 0.5, ..wet }),
         ];
